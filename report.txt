@@ -1,0 +1,79 @@
+Pushkar Vikrant Deshmukh (2026JRB2573)  ||  Vraj Nasit ( 2026JCS2765)
+
+Part A :- Core Idea
+
+1. Backtracking :-
+The most fundamental block responsible for iterating through the tree and avoiding dead states, also helps in reaching the goal. Basic idea of backtracking is taken from AIMA book and the PPT. Assignments are made one by one nurse at a time for a particular day. If a partial assignment fails to satisfy the constraints, the algorithm backtracks and tries another value.
+
+Here we have deployed the technique of the depth first search.
+- First check for the current day and based on it if it is the last day it returns the assignment as a complete solution.
+- Next is condition for checking if there are no nurses left for assignment then it will check for the m,a,e constraint and sees if it is satisfied.
+- For an surgical day also check for the at least one surgical nurse with its domain value indicating B.
+- Then move to next day.
+
+Now here to select the best nurse for assignment we have used the MRV.
+
+2. Minimum Remaining Values:- 
+Here it is used to suggest which of the nurses should be chosen for the next assignment for a particular day
+- Checks for un-assigned nurses.
+- Checks for possible domain values for these nurses and remove values that violate the constraints.
+- Choses the nurse with least values in its domain
+
+3. Forward checking inference:-
+Now based on the nurse selected from the MRV
+- Do a partial assignment from its possible domain values( M, A, E, R, B). After assigning a value, the solver performs an inference step before continuing the recursive search.
+- Then check for if this assignment satisfies the m,a,e constraint
+- Check if there are remaining unassigned nurses left to satisfy the required coverage.
+- Check for the surgical day constraint.
+- Check if any staffing requirement has already been exceeded.
+This is a forward-checking-style feasibility pruning mechanism. It looks ahead at the remaining search space and rejects branches that can no longer lead to a valid roster.
+
+4. Value Ordering heuristics:-
+In the implementation we are adding it through a dedicated function
+details of function
+- order_values(...):- which ranks each possible shift (M, A, E, B, R) with a score based on what staffing is still missing. Values that help satisfy missing M/A/E coverage are tried first, while R is pushed later.
+- The ordering is applied in order_domain_value(...), which calls order_values(...) on the currently valid domain for the chosen nurse before the backtracking loop tries each value.
+
+What this does it basically helps the search understand which states are more helpful to reach the final goal.
+This is an LCV-inspired, coverage-based value ordering heuristic. Its purpose is to try values that are more useful for satisfying the current staffing requirements before less useful values.
+
+5. Domain and CSP Representation
+
+Instead of assigning the complete [M,A,E,R,B] domain to all the variable we aim to progressively build domain as per requirements.
+
+- [R] for nurse who has predefined leave on a particular day.
+- [B] is added to [M,A,E,R] only if nurse is surgical and the day to be assigned is surgical.
+- [M,A,E,R] Domain is considered for all nurses on general day.
+
+This helped to considerably reduce the search space.
+
+6. Consistency Checking
+
+This ensures that the hard constraints involving dependency on neighbours and global constraints on individual nurses are satisfied. 
+It take help of workload function in determining the maximum consecutive shifts. The values are updated during assignment and restored if the program backtracks.
+
+
+Part B :- Core Idea
+
+Built on top of the Part A we have added two new layers
+1. Initial Feasible Solution
+
+The Part B solver first runs the backtracking search used in Part A.
+
+If a feasible roster is found, that roster becomes the starting point for local search. Therefore, the local-search phase does not begin with an arbitrary invalid schedule. It starts from a roster that already satisfies the hard constraints checked by the CSP solver.
+
+2. Local search:-
+Basically we try to look at the tree from the lens of the current state and try to see how a small change leads to a change in the final solution
+- At each iteration, it picks a random day and two nurses, swaps their assignments for that day, and checks whether the swap keeps the roster valid.
+- it keeps the best valid roster found and minimizes the roster cost improving the distribution of the shifts among nurses
+
+3. Stochastic hill climbing
+- In each iteration the algo chooses a random day and nurses, so it does not follow a fixed path through the search space
+- it is having a 2 % chance of accepting a worse valid swap to escape the local maxima.
+Allowing occasional worse moves is intended to help the search move away from a local optimum and explore other regions of the solution space.
+
+4. Iteration Budget
+The number of local-search iterations is determined from the input parameter T:
+max_iterations = int(T * 5000)
+The implementation also imposes a minimum of 20,000 iterations.
+This provides a bounded search effort while allowing the input parameter T to influence the amount of local search performed.
